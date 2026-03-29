@@ -1,0 +1,6 @@
+[submodule "thirdparties/ggml"]
+	path = thirdparties/ggml
+	url = https://github.com/ggml-org/ggml.git
+[submodule "thirdparties/faiss"]
+	path = thirdparties/faiss
+	url = https://github.com/facebookresearch/faiss.git

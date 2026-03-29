@@ -262,7 +262,7 @@ void GGMLCompute::ensure_search_plan(MetricType metric, idx_t nq, idx_t k) {
     plan.metric = metric;
     plan.nq = nq;
     plan.k = k;
-    plan.ctx = make_graph_context(/* tensor_count = */ 16, /* graph_nodes = */ 32);
+    plan.ctx = make_graph_context(/* tensor_count = */ 32, /* graph_nodes = */ 64);
 
     ggml_context* gctx = plan.ctx;
 
@@ -289,10 +289,24 @@ void GGMLCompute::ensure_search_plan(MetricType metric, idx_t nq, idx_t k) {
         ggml_set_name(plan.t_scores, "l2_matrix");
     }
 
-    ggml_set_output(plan.t_scores);
+    if (metric == MetricType::METRIC_L2) {
+        plan.t_scores = ggml_scale(gctx, plan.t_scores, -1.0f);
+        ggml_set_name(plan.t_scores, "l2_matrix_neg");
+    }
 
-    plan.graph = ggml_new_graph_custom(gctx, /* size = */ 32, /* grads = */ false);
-    ggml_build_forward_expand(plan.graph, plan.t_scores);
+    plan.t_topk_indices = ggml_top_k(gctx, plan.t_scores, k);
+    ggml_set_name(plan.t_topk_indices, "topk_indices");
+
+    ggml_tensor* t_flat_indices = ggml_view_1d(gctx, plan.t_topk_indices, k * nq, 0);
+    plan.t_topk_db = ggml_get_rows(gctx, t_db_, t_flat_indices);
+    ggml_set_name(plan.t_topk_db, "topk_db");
+
+    ggml_set_output(plan.t_topk_indices);
+    ggml_set_output(plan.t_topk_db);
+
+    plan.graph = ggml_new_graph_custom(gctx, /* size = */ 64, /* grads = */ false);
+    ggml_build_forward_expand(plan.graph, plan.t_topk_indices);
+    ggml_build_forward_expand(plan.graph, plan.t_topk_db);
 
     ggml_backend_sched_reset(ctx.sched());
     const bool alloc_ok = ggml_backend_sched_alloc_graph(ctx.sched(), plan.graph);
@@ -399,48 +413,30 @@ void GGMLCompute::knn_inner_product(
     GANN_THROW_IF_NOT(status == GGML_STATUS_SUCCESS);
     const int64_t t3 = ggml_time_us();
 
-    host_scores_.resize(static_cast<size_t>(nq * nb_));
-    ggml_backend_tensor_get(search_plan_.t_scores, host_scores_.data(), 0, sizeof(float) * nq * nb_);
+    host_topk_indices_.resize(static_cast<size_t>(nq * k_eff));
+    host_topk_db_.resize(static_cast<size_t>(nq * k_eff * d_));
+
+    ggml_backend_tensor_get(search_plan_.t_topk_indices, host_topk_indices_.data(), 0, sizeof(int32_t) * nq * k_eff);
+    ggml_backend_tensor_get(search_plan_.t_topk_db, host_topk_db_.data(), 0, sizeof(float) * d_ * nq * k_eff);
     const int64_t t4 = ggml_time_us();
 
-    #pragma omp parallel
-    {
-        std::vector<std::pair<float, idx_t>> heap;
-        heap.reserve(k_eff);
+    #pragma omp parallel for
+    for (idx_t q = 0; q < nq; ++q) {
+        float* out_distances = distances + q * k;
+        idx_t* out_labels = labels + q * k;
 
-        #pragma omp for
-        for (idx_t q = 0; q < nq; ++q) {
-            float* out_distances = distances + q * k;
-            idx_t* out_labels = labels + q * k;
+        const float* query_vec = queries + q * d_;
 
-            const float* row_scores = host_scores_.data() + q * nb_;
+        for (idx_t i = 0; i < k_eff; ++i) {
+            idx_t global_idx = host_topk_indices_[q * k_eff + i];
+            const float* db_vec = host_topk_db_.data() + (q * k_eff + i) * d_;
 
-            auto cmp = [](const std::pair<float, idx_t>& a, const std::pair<float, idx_t>& b) {
-                return a.first > b.first;
-            };
-
-            heap.clear();
-            for (idx_t i = 0; i < k_eff; ++i) {
-                heap.push_back({row_scores[i], i});
+            float ip = 0.0f;
+            for (int j = 0; j < d_; ++j) {
+                ip += query_vec[j] * db_vec[j];
             }
-            std::make_heap(heap.begin(), heap.end(), cmp);
-            
-            float threshold = heap.front().first;
-
-            for (idx_t i = k_eff; i < nb_; ++i) {
-                if (row_scores[i] > threshold) {
-                    std::pop_heap(heap.begin(), heap.end(), cmp);
-                    heap.back() = {row_scores[i], i};
-                    std::push_heap(heap.begin(), heap.end(), cmp);
-                    threshold = heap.front().first;
-                }
-            }
-
-            for (idx_t i = k_eff; i > 0; --i) {
-                out_distances[i - 1] = heap.front().first;
-                out_labels[i - 1] = heap.front().second;
-                std::pop_heap(heap.begin(), heap.begin() + i, cmp);
-            }
+            out_distances[i] = ip;
+            out_labels[i] = global_idx;
         }
     }
     const int64_t t5 = ggml_time_us();
@@ -493,48 +489,31 @@ void GGMLCompute::knn_L2sqr(
     GANN_THROW_IF_NOT(status == GGML_STATUS_SUCCESS);
     const int64_t t4 = ggml_time_us();
 
-    host_scores_.resize(static_cast<size_t>(nq * nb_));
-    ggml_backend_tensor_get(search_plan_.t_scores, host_scores_.data(), 0, sizeof(float) * nq * nb_);
+    host_topk_indices_.resize(static_cast<size_t>(nq * k_eff));
+    host_topk_db_.resize(static_cast<size_t>(nq * k_eff * d_));
+
+    ggml_backend_tensor_get(search_plan_.t_topk_indices, host_topk_indices_.data(), 0, sizeof(int32_t) * nq * k_eff);
+    ggml_backend_tensor_get(search_plan_.t_topk_db, host_topk_db_.data(), 0, sizeof(float) * d_ * nq * k_eff);
     const int64_t t5 = ggml_time_us();
 
-    #pragma omp parallel
-    {
-        std::vector<std::pair<float, idx_t>> heap;
-        heap.reserve(k_eff);
+    #pragma omp parallel for
+    for (idx_t q = 0; q < nq; ++q) {
+        float* out_distances = distances + q * k;
+        idx_t* out_labels = labels + q * k;
 
-        #pragma omp for
-        for (idx_t q = 0; q < nq; ++q) {
-            float* out_distances = distances + q * k;
-            idx_t* out_labels = labels + q * k;
+        const float* query_vec = queries + q * d_;
 
-            const float* row_scores = host_scores_.data() + q * nb_;
+        for (idx_t i = 0; i < k_eff; ++i) {
+            idx_t global_idx = host_topk_indices_[q * k_eff + i];
+            const float* db_vec = host_topk_db_.data() + (q * k_eff + i) * d_;
 
-            auto cmp = [](const std::pair<float, idx_t>& a, const std::pair<float, idx_t>& b) {
-                return a.first < b.first;
-            };
-
-            heap.clear();
-            for (idx_t i = 0; i < k_eff; ++i) {
-                heap.push_back({row_scores[i], i});
+            float l2 = 0.0f;
+            for (int j = 0; j < d_; ++j) {
+                float diff = query_vec[j] - db_vec[j];
+                l2 += diff * diff;
             }
-            std::make_heap(heap.begin(), heap.end(), cmp);
-            
-            float threshold = heap.front().first;
-
-            for (idx_t i = k_eff; i < nb_; ++i) {
-                if (row_scores[i] < threshold) {
-                    std::pop_heap(heap.begin(), heap.end(), cmp);
-                    heap.back() = {row_scores[i], i};
-                    std::push_heap(heap.begin(), heap.end(), cmp);
-                    threshold = heap.front().first;
-                }
-            }
-
-            for (idx_t i = k_eff; i > 0; --i) {
-                out_distances[i - 1] = std::max(0.0f, heap.front().first);
-                out_labels[i - 1] = heap.front().second;
-                std::pop_heap(heap.begin(), heap.begin() + i, cmp);
-            }
+            out_distances[i] = std::max(0.0f, l2);
+            out_labels[i] = global_idx;
         }
     }
     const int64_t t6 = ggml_time_us();

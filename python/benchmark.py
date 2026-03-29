@@ -24,7 +24,7 @@ def parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument("--d", type=int, default=512)
     parser.add_argument("--nb", type=int, default=1_000_000)
-    parser.add_argument("--nq", type=int, default=500)
+    parser.add_argument("--nq", type=int, default=5)
     parser.add_argument("--k", type=int, default=10)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument(

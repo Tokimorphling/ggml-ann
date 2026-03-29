@@ -1,7 +1,8 @@
-# import ggml_ann
 import os
 import sys
 import time
+import json
+import datetime
 import faiss
 import numpy as np
 import matplotlib.pyplot as plt
@@ -26,25 +27,35 @@ def run_bench(xb, xq, d, nb, nq, k, metric):
         faiss_index = faiss.IndexFlatL2(d)
         ggml_idx = ggml_ann.IndexFlatL2(d)
 
-    # Faiss
+    # Faiss add
+    t0 = time.time()
     faiss_index.add(xb)
+    faiss_add_time = (time.time() - t0) * 1000
+
+    # Faiss search
     faiss_index.search(xq, k)  # warmup
     t0 = time.time()
     _, _ = faiss_index.search(xq, k)
-    t1 = time.time()
-    faiss_time = (t1 - t0) * 1000
+    faiss_search_time = (time.time() - t0) * 1000
 
-    # GGML
+    # GGML add
+    t0 = time.time()
     ggml_idx.add(xb)
+    ggml_add_time = (time.time() - t0) * 1000
+
+    # GGML search
     ggml_idx.search(xq, k)  # warmup
     t0 = time.time()
     _, _ = ggml_idx.search(xq, k)
-    t1 = time.time()
-    ggml_time = (t1 - t0) * 1000
+    ggml_search_time = (time.time() - t0) * 1000
 
     del ggml_idx
     del faiss_index
-    return faiss_time, ggml_time
+
+    return {
+        "faiss": {"add": faiss_add_time, "search": faiss_search_time},
+        "ggml": {"add": ggml_add_time, "search": ggml_search_time}
+    }
 
 
 def main():
@@ -54,7 +65,18 @@ def main():
     nqs = [1, 5, 10, 100, 200, 500, 1000]
     metrics = ["IP", "L2"]
 
-    results = {m: {"faiss": [], "ggml": []} for m in metrics}
+    results = {
+        m: {
+            "faiss": {"add": [], "search": []},
+            "ggml": {"add": [], "search": []}
+        } for m in metrics
+    }
+    
+    # store metadata for context
+    full_data = {
+        "metadata": {"d": d, "nb": nb, "k": k, "nqs": nqs},
+        "metrics": results
+    }
 
     print("Generating dataset...", flush=True)
     np.random.seed(42)
@@ -65,9 +87,12 @@ def main():
         for nq in nqs:
             print(f"  nq={nq}", flush=True)
             xq = np.random.rand(nq, d).astype(np.float32)
-            ft, gt = run_bench(xb, xq, d, nb, nq, k, m)
-            results[m]["faiss"].append(ft)
-            results[m]["ggml"].append(gt)
+            res = run_bench(xb, xq, d, nb, nq, k, m)
+            
+            results[m]["faiss"]["add"].append(res["faiss"]["add"])
+            results[m]["faiss"]["search"].append(res["faiss"]["search"])
+            results[m]["ggml"]["add"].append(res["ggml"]["add"])
+            results[m]["ggml"]["search"].append(res["ggml"]["search"])
 
     fig, axes = plt.subplots(1, 2, figsize=(12, 5))
 
@@ -76,9 +101,9 @@ def main():
         x = np.arange(len(nqs))
         width = 0.35
 
-        ax.bar(x - width/2, results[m]["faiss"], width,
+        ax.bar(x - width/2, results[m]["faiss"]["search"], width,
                label='Faiss CPU', color='mediumpurple')
-        ax.bar(x + width/2, results[m]["ggml"], width,
+        ax.bar(x + width/2, results[m]["ggml"]["search"], width,
                label='GGML-ANN (Metal+CPU)', color='darkorange')
 
         ax.set_ylabel('Search Time (ms)')
@@ -88,16 +113,25 @@ def main():
         ax.legend()
 
         # Annotate speedups
-        for j, (ft, gt) in enumerate(zip(results[m]["faiss"], results[m]["ggml"])):
-            speedup = ft / gt
+        for j, (ft, gt) in enumerate(zip(results[m]["faiss"]["search"], results[m]["ggml"]["search"])):
+            speedup = ft / (gt + 1e-9)
             ax.text(j + width/2, gt + 10, f"{speedup:.2f}x", ha='center',
                     va='bottom', fontsize=9, fontweight='bold', color='firebrick')
 
     plt.tight_layout()
-    output_path = "benchmark_results.png"
-    # os.makedirs(os.path.dirname(output_path), exist_ok=True)
-    plt.savefig(output_path, dpi=150)
-    print(f"Saved plot to {output_path}")
+    
+    os.makedirs("output", exist_ok=True)
+    timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    
+    png_path = f"output/benchmark_{timestamp}.png"
+    json_path = f"output/benchmark_{timestamp}.json"
+    
+    plt.savefig(png_path, dpi=150)
+    print(f"Saved plot to {png_path}")
+    
+    with open(json_path, "w") as f:
+        json.dump(full_data, f, indent=4)
+    print(f"Saved JSON data to {json_path}")
 
 
 if __name__ == "__main__":

@@ -46,3 +46,5 @@ build-cublas
 build-graphs
 
 benchmark_results.png
+
+output

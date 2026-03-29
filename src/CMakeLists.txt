@@ -9,6 +9,9 @@ add_library(ggml-ann-lib STATIC
     GGMLCompute.cc
     ProductQuantizer.cc
     InvertedLists.cc
+    Clustering.cpp
+    ClusteringInitialization.cpp
+    Utils.cpp
 )
 
 target_include_directories(ggml-ann-lib PUBLIC

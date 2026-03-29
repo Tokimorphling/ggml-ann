@@ -24,7 +24,7 @@ def parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument("--d", type=int, default=512)
     parser.add_argument("--nb", type=int, default=1_000_000)
-    parser.add_argument("--nq", type=int, default=100)
+    parser.add_argument("--nq", type=int, default=500)
     parser.add_argument("--k", type=int, default=10)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument(
@@ -44,7 +44,7 @@ def faiss_gpu_usable():
             (
                 "import faiss; "
                 "res = faiss.StandardGpuResources(); "
-                "idx = faiss.index_cpu_to_gpu(res, 0, faiss.IndexFlatIP(16)); "
+                "idx = faiss.index_cpu_to_gpu(res, 0, faiss.IndexFlatL2(16)); "
                 "print(type(idx).__name__)"
             ),
         ],
@@ -133,7 +133,8 @@ def main():
     print(f"Top-{args.k} overlap:   {avg_overlap * 100:.2f}%")
     print(f"Max distance diff:   {dist_diff_max:.6e}")
     print(f"Mean distance diff:  {dist_diff_mean:.6e}")
-    print(f"\nSpeedup ({faiss_name} / ggml-ann): {faiss_time / ggml_time:.2f}x")
+    print(
+        f"\nSpeedup ({faiss_name} / ggml-ann): {faiss_time / ggml_time:.2f}x")
 
 
 if __name__ == "__main__":

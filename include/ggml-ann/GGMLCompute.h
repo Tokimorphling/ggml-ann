@@ -101,8 +101,7 @@ private:
 
         ggml_tensor* t_q = nullptr;
         ggml_tensor* t_q_sq = nullptr;
-        ggml_tensor* t_topk_ids = nullptr;
-        ggml_tensor* t_topk_scores = nullptr;
+        ggml_tensor* t_scores = nullptr;
     };
 
     void clear_search_plan();
@@ -127,8 +126,7 @@ private:
 
     SearchPlan search_plan_;
     std::vector<float> host_query_norms_;
-    std::vector<float> host_topk_scores_;
-    std::vector<int32_t> host_topk_ids_;
+    std::vector<float> host_scores_;
 };
 
 } // namespace gann

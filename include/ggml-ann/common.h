@@ -97,6 +97,15 @@ template <typename... Args>
         }                                                               \
     } while (0)
 
+#define GANN_THROW_IF_NOT_MSG(cond, msg)                                \
+    do {                                                                \
+        if (!(cond)) {                                                  \
+            throw ::gann::GannException(                                \
+                std::format("{}:{} [{}] ", __FILE__, __LINE__, __func__) \
+                + std::string(msg));                                     \
+        }                                                               \
+    } while (0)
+
 #define GANN_THROW_MSG(msg)                                             \
     throw ::gann::GannException(                                        \
         std::format("{}:{} [{}] {}", __FILE__, __LINE__, __func__, msg))

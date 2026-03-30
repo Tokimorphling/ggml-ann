@@ -75,32 +75,33 @@ struct ClusteringInitialization {
     /// @param x          input vectors, size (n, d), row-major
     /// @param centroids  output centroids, size (k, d), row-major
     /// @param n_existing_centroids  number of pre-existing centroids to
-    ///                              consider when computing distances (for k-means++ and
-    ///                              AFK-MC²). These centroids are not modified.
+    ///                              consider when computing distances (for
+    ///                              k-means++ and AFK-MC²). These centroids are
+    ///                              not modified.
     /// @param existing_centroids    pre-existing centroids, size
     ///                              (n_existing_centroids, d), row-major.
     ///                              New centroids will be selected to be far
     ///                              from these existing ones.
     void init_centroids(
-            size_t n,
+            size_t       n,
             const float* x,
-            float* centroids,
-            size_t n_existing_centroids = 0,
+            float*       centroids,
+            size_t       n_existing_centroids = 0,
             const float* existing_centroids = nullptr) const;
 
    private:
     void init_random(size_t n, const float* x, float* centroids) const;
     void init_kmeans_plus_plus(
-            size_t n,
+            size_t       n,
             const float* x,
-            float* centroids,
-            size_t n_existing_centroids,
+            float*       centroids,
+            size_t       n_existing_centroids,
             const float* existing_centroids) const;
     void init_afkmc2(
-            size_t n,
+            size_t       n,
             const float* x,
-            float* centroids,
-            size_t n_existing_centroids,
+            float*       centroids,
+            size_t       n_existing_centroids,
             const float* existing_centroids) const;
 };
 

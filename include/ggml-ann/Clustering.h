@@ -5,8 +5,8 @@
 
 #pragma once
 
-#include <ggml-ann/Index.h>
 #include <ggml-ann/ClusteringInitialization.h>
+#include <ggml-ann/Index.h>
 
 #include <vector>
 
@@ -20,7 +20,7 @@ struct ClusteringParameters {
     int niter = 25;
     /// redo clustering this many times and keep the clusters with the best
     /// objective
-    int nredo = 1;
+    int  nredo = 1;
 
     bool verbose = false;
     /// whether to normalize centroids after each iteration (useful for inner
@@ -74,11 +74,11 @@ struct ClusteringParameters {
 };
 
 struct ClusteringIterationStats {
-    float obj;   ///< objective values (sum of distances reported by index)
+    float  obj;  ///< objective values (sum of distances reported by index)
     double time; ///< seconds for iteration
     double time_search;      ///< seconds for just search
     double imbalance_factor; ///< imbalance factor of iteration
-    int nsplit;              ///< number of cluster splits
+    int    nsplit;           ///< number of cluster splits
 };
 
 /** K-means clustering based on assignment - centroid update iterations
@@ -116,9 +116,9 @@ struct Clustering : ClusteringParameters {
      * @param x_weights  weight associated to each vector: NULL or size n
      */
     virtual void train(
-            idx_t n,
+            idx_t        n,
             const float* x,
-            Index& index,
+            Index&       index,
             const float* x_weights = nullptr);
 
     /** run with encoded vectors
@@ -130,11 +130,11 @@ struct Clustering : ClusteringParameters {
      *                   vectors are in fact floats)
      */
     void train_encoded(
-            idx_t nx,
+            idx_t          nx,
             const uint8_t* x_in,
-            const Index* codec,
-            Index& index,
-            const float* weights = nullptr);
+            const Index*   codec,
+            Index&         index,
+            const float*   weights = nullptr);
 
     /// Post-process the centroids after each centroid update.
     /// includes optional L2 normalization and nearest integer rounding
@@ -158,8 +158,8 @@ struct Clustering1D : Clustering {
 };
 
 struct ProgressiveDimClusteringParameters : ClusteringParameters {
-    int progressive_dim_steps; ///< number of incremental steps
-    bool apply_pca;            ///< apply PCA on input
+    int  progressive_dim_steps; ///< number of incremental steps
+    bool apply_pca;             ///< apply PCA on input
 
     ProgressiveDimClusteringParameters();
 };
@@ -197,8 +197,8 @@ struct ProgressiveDimClustering : ProgressiveDimClusteringParameters {
 
     ProgressiveDimClustering(int d, int k);
     ProgressiveDimClustering(
-            int d,
-            int k,
+            int                                       d,
+            int                                       k,
             const ProgressiveDimClusteringParameters& cp);
 
     void train(idx_t n, const float* x, ProgressiveDimIndexFactory& factory);
@@ -216,10 +216,10 @@ struct ProgressiveDimClustering : ProgressiveDimClusteringParameters {
  * @return final quantization error
  */
 float kmeans_clustering(
-        size_t d,
-        size_t n,
-        size_t k,
+        size_t       d,
+        size_t       n,
+        size_t       k,
         const float* x,
-        float* centroids);
+        float*       centroids);
 
 } // namespace gann

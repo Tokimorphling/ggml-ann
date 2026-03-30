@@ -9,3 +9,13 @@ target_link_libraries(test_index_flat PRIVATE
 )
 
 add_test(NAME test_index_flat COMMAND test_index_flat)
+
+add_executable(test_clustering
+    test_clustering.cc
+)
+
+target_link_libraries(test_clustering PRIVATE
+    ggml-ann-lib
+)
+
+add_test(NAME test_clustering COMMAND test_clustering)

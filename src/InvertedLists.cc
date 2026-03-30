@@ -29,9 +29,7 @@ size_t InvertedLists::compute_ntotal() const {
 // ============================================================================
 
 ArrayInvertedLists::ArrayInvertedLists(size_t nlist, size_t code_size)
-    : InvertedLists(nlist, code_size)
-    , codes(nlist)
-    , ids(nlist) {}
+        : InvertedLists(nlist, code_size), codes(nlist), ids(nlist) {}
 
 size_t ArrayInvertedLists::list_size(size_t list_no) const {
     GANN_THROW_IF_NOT(list_no < nlist);
@@ -40,25 +38,30 @@ size_t ArrayInvertedLists::list_size(size_t list_no) const {
 
 const uint8_t* ArrayInvertedLists::get_codes(size_t list_no) const {
     GANN_THROW_IF_NOT(list_no < nlist);
-    if (codes[list_no].empty()) return nullptr;
+    if (codes[list_no].empty())
+        return nullptr;
     return codes[list_no].data();
 }
 
 const idx_t* ArrayInvertedLists::get_ids(size_t list_no) const {
     GANN_THROW_IF_NOT(list_no < nlist);
-    if (ids[list_no].empty()) return nullptr;
+    if (ids[list_no].empty())
+        return nullptr;
     return ids[list_no].data();
 }
 
 void ArrayInvertedLists::add_entries(
-        size_t list_no, size_t n,
-        const uint8_t* new_codes, const idx_t* new_ids) {
+        size_t         list_no,
+        size_t         n,
+        const uint8_t* new_codes,
+        const idx_t*   new_ids) {
     GANN_THROW_IF_NOT(list_no < nlist);
 
-    if (n == 0) return;
+    if (n == 0)
+        return;
 
-    auto& c = codes[list_no];
-    auto& i = ids[list_no];
+    auto&  c = codes[list_no];
+    auto&  i = ids[list_no];
 
     size_t old_code_size = c.size();
     c.resize(old_code_size + n * code_size);

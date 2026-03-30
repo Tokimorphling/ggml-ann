@@ -4,3 +4,6 @@
 [submodule "thirdparties/faiss"]
 	path = thirdparties/faiss
 	url = https://github.com/facebookresearch/faiss.git
+[submodule "thirdparties/ANE"]
+	path = thirdparties/ANE
+	url = https://github.com/maderix/ANE

@@ -1,17 +1,12 @@
 #!/usr/bin/env python3
 """Test script for ggml-ann Clustering module."""
 
-import sys
-import os
-
-sys.path.append(os.path.dirname(os.path.abspath(__file__)))
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../build/python")))
-sys.path.append(os.getcwd())
-
-
-
 import numpy as np
-import ggml_ann as gann
+
+from gann_tools.runtime import import_ggml_ann
+
+
+gann = import_ggml_ann()
 
 
 def test_clustering_basic():
@@ -49,6 +44,7 @@ def test_clustering_basic():
     
     print(f"\nFinal centroids shape: {clus.centroids.shape}")
     print(f"Number of iterations: {len(clus.iteration_stats)}")
+    assert 1 <= len(clus.iteration_stats) <= clus.niter
     
     # Print iteration stats
     print("\nIteration statistics:")
@@ -196,6 +192,7 @@ def test_clustering_parameters():
     clus.train(X, index)
     
     print(f"\nCompleted {len(clus.iteration_stats)} iterations")
+    assert 1 <= len(clus.iteration_stats) <= cp.niter
     
     # Verify centroids are normalized (spherical=True)
     centroid_norms = np.linalg.norm(clus.centroids, axis=1)
@@ -297,13 +294,47 @@ def test_reproducibility():
     # Check if results are identical
     diff = np.abs(results[0] - results[1]).max()
     print(f"\nMax difference between runs: {diff:.10f}")
-    
-    if diff < 1e-5:
-        print("✓ Results are reproducible!")
-    else:
-        print("⚠ Results differ (may be expected with some initialization methods)")
+    assert diff < 1e-5, "Results should be reproducible for fixed seed"
+    print("✓ Results are reproducible!")
     
     print("\n✓ Reproducibility test completed!\n")
+
+
+def test_binding_validation():
+    """Test Python binding argument validation."""
+    print("=" * 60)
+    print("Test 9: Binding Validation")
+    print("=" * 60)
+
+    np.random.seed(42)
+    X = np.random.randn(32, 8).astype(np.float32)
+    init = gann.ClusteringInitialization(8, 4)
+
+    try:
+        gann.kmeans_clustering(8, 33, 4, X)
+        raise AssertionError("Expected kmeans_clustering to reject mismatched n")
+    except ValueError:
+        pass
+
+    existing = np.random.randn(2, 8).astype(np.float32)
+    try:
+        init.init_centroids(X, n_existing_centroids=3, existing_centroids=existing)
+        raise AssertionError("Expected init_centroids to reject mismatched n_existing_centroids")
+    except ValueError:
+        pass
+
+    clus = gann.Clustering(8, 4)
+    preset = np.random.randn(3, 8).astype(np.float32)
+    clus.centroids = preset
+    np.testing.assert_allclose(clus.centroids, preset)
+
+    try:
+        clus.centroids = np.random.randn(5, 8).astype(np.float32)
+        raise AssertionError("Expected centroids setter to reject row count > k")
+    except ValueError:
+        pass
+
+    print("\n✓ Binding validation test passed!\n")
 
 
 def main():
@@ -320,6 +351,7 @@ def main():
     test_clustering_1d()
     test_clustering_with_weights()
     test_reproducibility()
+    test_binding_validation()
     
     print("=" * 60)
     print("All tests passed! ✓")

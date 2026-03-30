@@ -33,18 +33,17 @@ struct SearchParameters {
 struct Index {
     // -- public state (Faiss-compatible layout) ------------------------------
 
-    int d = 0;                                   ///< Vector dimensionality
-    idx_t ntotal = 0;                            ///< Number of indexed vectors
-    bool verbose = false;                        ///< Verbosity flag
-    bool is_trained = true;                      ///< Whether training is done
+    int        d = 0;             ///< Vector dimensionality
+    idx_t      ntotal = 0;        ///< Number of indexed vectors
+    bool       verbose = false;   ///< Verbosity flag
+    bool       is_trained = true; ///< Whether training is done
     MetricType metric_type = MetricType::METRIC_L2; ///< Distance metric
 
     // -- lifecycle -----------------------------------------------------------
 
     /// Construct with dimensionality and metric.
-    explicit Index(int d_in = 0,
-                   MetricType metric = MetricType::METRIC_L2)
-        : d{d_in}, metric_type{metric} {}
+    explicit Index(int d_in = 0, MetricType metric = MetricType::METRIC_L2)
+            : d{d_in}, metric_type{metric} {}
 
     virtual ~Index() = default;
 
@@ -61,7 +60,8 @@ struct Index {
     /// @param n  number of training vectors
     /// @param x  training vectors, size n × d
     virtual void train(idx_t n, const float* x) {
-        (void)n; (void)x;
+        (void)n;
+        (void)x;
         // No training required by default
     }
 
@@ -76,7 +76,9 @@ struct Index {
     /// Add n vectors with explicit IDs.
     /// Default implementation throws — not all indices support custom IDs.
     virtual void add_with_ids(idx_t n, const float* x, const idx_t* xids) {
-        (void)n; (void)x; (void)xids;
+        (void)n;
+        (void)x;
+        (void)xids;
         GANN_THROW_MSG("add_with_ids not supported for this index type");
     }
 
@@ -88,14 +90,15 @@ struct Index {
     /// @param x          query vectors, size n × d
     /// @param k          number of nearest neighbors to return
     /// @param distances  output distances, size n × k
-    /// @param labels     output vector IDs, size n × k (−1 if not enough results)
+    /// @param labels     output vector IDs, size n × k (−1 if not enough
+    /// results)
     /// @param params     optional search parameters
     virtual void search(
-            idx_t n,
-            const float* x,
-            idx_t k,
-            float* distances,
-            idx_t* labels,
+            idx_t                   n,
+            const float*            x,
+            idx_t                   k,
+            float*                  distances,
+            idx_t*                  labels,
             const SearchParameters* params = nullptr) const = 0;
 
     // -- modification --------------------------------------------------------
@@ -108,7 +111,8 @@ struct Index {
     /// Reconstruct a stored vector by its ID.
     /// Default implementation throws.
     virtual void reconstruct(idx_t key, float* recons) const {
-        (void)key; (void)recons;
+        (void)key;
+        (void)recons;
         GANN_THROW_MSG("reconstruct not supported for this index type");
     }
 

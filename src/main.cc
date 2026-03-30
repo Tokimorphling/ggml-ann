@@ -23,19 +23,19 @@ void println(std::format_string<Args...> fmt, Args&&... args) {
 }
 
 int main() {
-    constexpr int d = 128;        // Vector dimension
-    constexpr int nb = 10000;     // Database size
-    constexpr int nq = 5;         // Number of queries
-    constexpr int k = 4;          // Top-k neighbors
+    constexpr int d = 128;    // Vector dimension
+    constexpr int nb = 10000; // Database size
+    constexpr int nq = 5;     // Number of queries
+    constexpr int k = 4;      // Top-k neighbors
 
     println("=== ggml-ann demo ===");
     println("d={}, nb={}, nq={}, k={}", d, nb, nq, k);
 
     // Generate random database vectors
-    std::mt19937 rng(42);
+    std::mt19937                          rng(42);
     std::uniform_real_distribution<float> dist(0.0f, 1.0f);
 
-    std::vector<float> database(nb * d);
+    std::vector<float>                    database(nb * d);
     std::ranges::generate(database, [&] { return dist(rng); });
 
     std::vector<float> queries(nq * d);
@@ -43,13 +43,15 @@ int main() {
 
     // Create index and add vectors
     gann::IndexFlatL2 index(d);
-    println("\nIndex created: metric={}, d={}", gann::metric_name(index.metric_type), index.d);
+    println("\nIndex created: metric={}, d={}",
+            gann::metric_name(index.metric_type),
+            index.d);
 
     index.add(nb, database.data());
     println("Added {} vectors, ntotal={}", nb, index.ntotal);
 
     // Search
-    std::vector<float> distances(nq * k);
+    std::vector<float>       distances(nq * k);
     std::vector<gann::idx_t> labels(nq * k);
 
     index.search(nq, queries.data(), k, distances.data(), labels.data());
@@ -69,7 +71,11 @@ int main() {
     std::vector<float> recons(d);
     index.reconstruct(labels[0], recons.data());
     println("\nReconstructed vector {} (first 4 dims): [{:.4f}, {:.4f}, {:.4f}, {:.4f}]",
-            labels[0], recons[0], recons[1], recons[2], recons[3]);
+            labels[0],
+            recons[0],
+            recons[1],
+            recons[2],
+            recons[3]);
 
     // Test reset
     index.reset();

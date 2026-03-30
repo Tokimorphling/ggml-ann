@@ -5,11 +5,11 @@
 
 #include <ggml-ann/Utils.h>
 
+#include <sys/time.h>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <random>
-#include <sys/time.h>
 
 #ifdef _OPENMP
 #include <omp.h>
@@ -104,7 +104,7 @@ namespace {
 void fvec_renorm_L2_noomp(size_t d, size_t nx, float* x) {
     for (size_t i = 0; i < nx; i++) {
         float* xi = x + i * d;
-        float nr = 0.0f;
+        float  nr = 0.0f;
         for (size_t j = 0; j < d; j++) {
             nr += xi[j] * xi[j];
         }
@@ -123,7 +123,7 @@ void fvec_renorm_L2_omp(size_t d, size_t nx, float* x) {
 #endif
     for (int64_t i = 0; i < static_cast<int64_t>(nx); i++) {
         float* xi = x + i * d;
-        float nr = 0.0f;
+        float  nr = 0.0f;
         for (size_t j = 0; j < d; j++) {
             nr += xi[j] * xi[j];
         }

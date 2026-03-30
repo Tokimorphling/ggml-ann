@@ -4,8 +4,8 @@
 /// This is the Phase 1 core: correct, portable, and baseline for
 /// validating all future index types.
 
-#include <ggml-ann/IndexFlat.h>
 #include <ggml-ann/GGMLCompute.h>
+#include <ggml-ann/IndexFlat.h>
 
 #include <algorithm>
 #include <cstring>
@@ -30,9 +30,8 @@ size_t next_storage_capacity(size_t current, size_t required) {
 // Construction
 // ============================================================================
 
-IndexFlat::IndexFlat(int d, MetricType metric)
-    : Index(d, metric) {
-    is_trained = true;  // No training needed for flat index
+IndexFlat::IndexFlat(int d, MetricType metric) : Index(d, metric) {
+    is_trained = true; // No training needed for flat index
 }
 
 // ============================================================================
@@ -43,7 +42,8 @@ void IndexFlat::add(idx_t n, const float* x) {
     GANN_THROW_IF_NOT(is_trained);
     GANN_THROW_IF_NOT(n >= 0);
 
-    if (n == 0) return;
+    if (n == 0)
+        return;
 
     const size_t add_size = static_cast<size_t>(n) * d;
     const size_t required_size = xb.size() + add_size;
@@ -65,14 +65,13 @@ void IndexFlat::add(idx_t n, const float* x) {
 // ============================================================================
 
 void IndexFlat::search(
-        idx_t n,
-        const float* x,
-        idx_t k,
-        float* distances,
-        idx_t* labels,
+        idx_t                   n,
+        const float*            x,
+        idx_t                   k,
+        float*                  distances,
+        idx_t*                  labels,
         const SearchParameters* params) const {
-
-    (void)params;  // No search parameters for flat index
+    (void)params; // No search parameters for flat index
     GANN_THROW_IF_NOT(is_trained);
     GANN_THROW_IF_NOT(k >= 0);
 
@@ -83,7 +82,8 @@ void IndexFlat::search(
         return;
     }
 
-    if (!compute_) return;
+    if (!compute_)
+        return;
 
     using enum MetricType;
     switch (metric_type) {

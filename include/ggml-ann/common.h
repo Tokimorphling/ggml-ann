@@ -7,11 +7,11 @@
 #pragma once
 
 #include <cstdint>
-#include <stdexcept>
 #include <format>
-#include <string_view>
 #include <source_location>
 #include <span>
+#include <stdexcept>
+#include <string_view>
 
 namespace gann {
 
@@ -37,8 +37,8 @@ using idx_t = int64_t;
 /// Distance metric for vector comparison.
 /// Intentionally uses the same numeric values as faiss::MetricType.
 enum class MetricType : int {
-    METRIC_INNER_PRODUCT = 0,  ///< Maximum inner product search
-    METRIC_L2            = 1,  ///< Squared L2 (Euclidean) distance
+    METRIC_INNER_PRODUCT = 0, ///< Maximum inner product search
+    METRIC_L2 = 1,            ///< Squared L2 (Euclidean) distance
 };
 
 /// Returns true if the metric is a similarity (higher = better).
@@ -50,8 +50,10 @@ enum class MetricType : int {
 [[nodiscard]] constexpr std::string_view metric_name(MetricType mt) noexcept {
     switch (mt) {
         using enum MetricType;
-        case METRIC_INNER_PRODUCT: return "InnerProduct";
-        case METRIC_L2:            return "L2";
+        case METRIC_INNER_PRODUCT:
+            return "InnerProduct";
+        case METRIC_L2:
+            return "L2";
     }
     return "Unknown";
 }
@@ -71,44 +73,48 @@ template <typename... Args>
         std::format_string<Args...> fmt,
         Args&&... args,
         std::source_location loc = std::source_location::current()) {
-    auto msg = std::format("{}:{} [{}] ",
-            loc.file_name(), loc.line(), loc.function_name())
-        + std::format(fmt, std::forward<Args>(args)...);
+    auto msg = std::format(
+                       "{}:{} [{}] ",
+                       loc.file_name(),
+                       loc.line(),
+                       loc.function_name()) +
+            std::format(fmt, std::forward<Args>(args)...);
     throw GannException(std::move(msg));
 }
 
 /// Assertion macro — throws GannException on failure.
-#define GANN_THROW_IF_NOT(cond)                                         \
-    do {                                                                \
-        if (!(cond)) {                                                  \
-            throw ::gann::GannException(                                \
-                std::format("{}:{} [{}] assertion failed: " #cond,      \
-                    __FILE__, __LINE__, __func__));                      \
-        }                                                               \
+#define GANN_THROW_IF_NOT(cond)                            \
+    do {                                                   \
+        if (!(cond)) {                                     \
+            throw ::gann::GannException(std::format(       \
+                    "{}:{} [{}] assertion failed: " #cond, \
+                    __FILE__,                              \
+                    __LINE__,                              \
+                    __func__));                            \
+        }                                                  \
     } while (0)
 
-#define GANN_THROW_IF_NOT_FMT(cond, ...)                                \
-    do {                                                                \
-        if (!(cond)) {                                                  \
-            throw ::gann::GannException(                                \
-                std::format("{}:{} [{}] ",                              \
-                    __FILE__, __LINE__, __func__)                       \
-                + std::format(__VA_ARGS__));                             \
-        }                                                               \
+#define GANN_THROW_IF_NOT_FMT(cond, ...)                                       \
+    do {                                                                       \
+        if (!(cond)) {                                                         \
+            throw ::gann::GannException(                                       \
+                    std::format("{}:{} [{}] ", __FILE__, __LINE__, __func__) + \
+                    std::format(__VA_ARGS__));                                 \
+        }                                                                      \
     } while (0)
 
-#define GANN_THROW_IF_NOT_MSG(cond, msg)                                \
-    do {                                                                \
-        if (!(cond)) {                                                  \
-            throw ::gann::GannException(                                \
-                std::format("{}:{} [{}] ", __FILE__, __LINE__, __func__) \
-                + std::string(msg));                                     \
-        }                                                               \
+#define GANN_THROW_IF_NOT_MSG(cond, msg)                                       \
+    do {                                                                       \
+        if (!(cond)) {                                                         \
+            throw ::gann::GannException(                                       \
+                    std::format("{}:{} [{}] ", __FILE__, __LINE__, __func__) + \
+                    std::string(msg));                                         \
+        }                                                                      \
     } while (0)
 
-#define GANN_THROW_MSG(msg)                                             \
-    throw ::gann::GannException(                                        \
-        std::format("{}:{} [{}] {}", __FILE__, __LINE__, __func__, msg))
+#define GANN_THROW_MSG(msg)      \
+    throw ::gann::GannException( \
+            std::format("{}:{} [{}] {}", __FILE__, __LINE__, __func__, msg))
 
 // ============================================================================
 // Utility concepts

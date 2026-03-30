@@ -16,15 +16,14 @@ namespace gann {
 /// Each inverted list stores the full float vectors assigned to that cell.
 /// Search scans nprobe lists and computes exact distances within each.
 struct IndexIVFFlat : IndexIVF {
-
     /// @param quantizer  coarse quantizer
     /// @param d          vector dimensionality
     /// @param nlist      number of inverted lists
     /// @param metric     distance metric
     IndexIVFFlat(
-            Index* quantizer,
-            int d,
-            size_t nlist,
+            Index*     quantizer,
+            int        d,
+            size_t     nlist,
             MetricType metric = MetricType::METRIC_L2);
 
     IndexIVFFlat() = default;
@@ -35,21 +34,21 @@ struct IndexIVFFlat : IndexIVF {
     void add(idx_t n, const float* x) override;
 
     void search(
-            idx_t n,
-            const float* x,
-            idx_t k,
-            float* distances,
-            idx_t* labels,
+            idx_t                   n,
+            const float*            x,
+            idx_t                   k,
+            float*                  distances,
+            idx_t*                  labels,
             const SearchParameters* params = nullptr) const override;
 
     void reset() override;
 
     /// Encode vectors for storage — for IVFFlat, this is just a memcpy.
     void encode_vectors(
-            idx_t n,
+            idx_t        n,
             const float* x,
             const idx_t* list_nos,
-            uint8_t* codes) const override;
+            uint8_t*     codes) const override;
 };
 
 } // namespace gann

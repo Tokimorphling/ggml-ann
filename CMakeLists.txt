@@ -9,6 +9,16 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # ---- ggml-ann options ----
 
 option(GANN_BUILD_TESTS "Build ggml-ann tests" ON)
+option(GANN_ENABLE_ANE "Enable Apple Neural Engine hybrid search backend" ${APPLE})
+
+if(GANN_ENABLE_ANE AND NOT APPLE)
+    message(WARNING "GANN_ENABLE_ANE requires Apple platforms; disabling")
+    set(GANN_ENABLE_ANE OFF CACHE BOOL "Enable Apple Neural Engine hybrid search backend" FORCE)
+endif()
+
+if(GANN_ENABLE_ANE)
+    enable_language(OBJC)
+endif()
 
 # ---- GGML backend options ----
 # These are forwarded directly to GGML's CMake.
@@ -51,14 +61,23 @@ target_link_libraries(ggml-ann-demo PRIVATE
 option(GANN_BUILD_PYTHON "Build Python bindings via pybind11" ON)
 
 if(GANN_BUILD_PYTHON)
-    include(FetchContent)
-    FetchContent_Declare(
-      pybind11
-      GIT_REPOSITORY https://github.com/pybind/pybind11.git
-      GIT_TAG        v2.12.0
-    )
-    FetchContent_MakeAvailable(pybind11)
-    
+    if(PYTHON_EXECUTABLE AND NOT Python_EXECUTABLE)
+        set(Python_EXECUTABLE "${PYTHON_EXECUTABLE}" CACHE FILEPATH "Python interpreter" FORCE)
+    endif()
+    set(PYBIND11_FINDPYTHON ON)
+    find_package(Python COMPONENTS Interpreter Development REQUIRED)
+    find_package(pybind11 CONFIG QUIET)
+
+    if(NOT pybind11_FOUND)
+        include(FetchContent)
+        FetchContent_Declare(
+          pybind11
+          GIT_REPOSITORY https://github.com/pybind/pybind11.git
+          GIT_TAG        v2.12.0
+        )
+        FetchContent_MakeAvailable(pybind11)
+    endif()
+
     add_subdirectory(python)
 endif()
 

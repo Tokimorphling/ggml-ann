@@ -6,27 +6,35 @@
 namespace gann {
 
 IndexPQ::IndexPQ(int d, size_t M, size_t nbits, MetricType metric)
-    : Index(d, metric)
-    , pq(d, M, nbits) {
-    is_trained = false;  // PQ requires training
+        : Index(d, metric), pq(d, M, nbits) {
+    is_trained = false; // PQ requires training
 }
 
 void IndexPQ::train(idx_t n, const float* x) {
-    (void)n; (void)x;
+    (void)n;
+    (void)x;
     GANN_THROW_MSG("IndexPQ::train() not yet implemented");
 }
 
 void IndexPQ::add(idx_t n, const float* x) {
-    (void)n; (void)x;
+    (void)n;
+    (void)x;
     GANN_THROW_MSG("IndexPQ::add() not yet implemented");
 }
 
 void IndexPQ::search(
-        idx_t n, const float* x, idx_t k,
-        float* distances, idx_t* labels,
+        idx_t                   n,
+        const float*            x,
+        idx_t                   k,
+        float*                  distances,
+        idx_t*                  labels,
         const SearchParameters* params) const {
-    (void)n; (void)x; (void)k;
-    (void)distances; (void)labels; (void)params;
+    (void)n;
+    (void)x;
+    (void)k;
+    (void)distances;
+    (void)labels;
+    (void)params;
     GANN_THROW_MSG("IndexPQ::search() not yet implemented");
 }
 

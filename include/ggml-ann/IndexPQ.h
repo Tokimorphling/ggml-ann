@@ -22,8 +22,8 @@ namespace gann {
 ///
 /// This gives O(M) distance computation per candidate instead of O(d).
 struct IndexPQ : Index {
-    ProductQuantizer pq;             ///< The product quantizer
-    std::vector<uint8_t> codes;      ///< Stored PQ codes, size ntotal × code_size
+    ProductQuantizer     pq;    ///< The product quantizer
+    std::vector<uint8_t> codes; ///< Stored PQ codes, size ntotal × code_size
 
     // -- constructors --------------------------------------------------------
 
@@ -31,7 +31,9 @@ struct IndexPQ : Index {
     /// @param M      number of sub-quantizers
     /// @param nbits  bits per sub-quantizer (default 8)
     /// @param metric distance metric
-    IndexPQ(int d, size_t M, size_t nbits = 8,
+    IndexPQ(int        d,
+            size_t     M,
+            size_t     nbits = 8,
             MetricType metric = MetricType::METRIC_L2);
 
     IndexPQ() = default;
@@ -42,11 +44,11 @@ struct IndexPQ : Index {
     void add(idx_t n, const float* x) override;
 
     void search(
-            idx_t n,
-            const float* x,
-            idx_t k,
-            float* distances,
-            idx_t* labels,
+            idx_t                   n,
+            const float*            x,
+            idx_t                   k,
+            float*                  distances,
+            idx_t*                  labels,
             const SearchParameters* params = nullptr) const override;
 
     void reset() override;

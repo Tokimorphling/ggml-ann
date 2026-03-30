@@ -1,5 +1,6 @@
 /// @file ClusteringInitialization.cpp
-/// @brief Implementation of centroid initialization methods for k-means clustering.
+/// @brief Implementation of centroid initialization methods for k-means
+/// clustering.
 ///
 /// Ported from faiss::ClusteringInitialization with adaptations for ggml-ann.
 
@@ -31,23 +32,23 @@ uint64_t get_seed(int64_t seed) {
 /// Compute distance from point idx to its nearest centroid.
 /// Optionally checks both primary and secondary centroid sets.
 float distance_to_nearest_centroid(
-        size_t d,
-        size_t n_centroids,
+        size_t       d,
+        size_t       n_centroids,
         const float* x,
-        size_t idx,
+        size_t       idx,
         const float* centroids,
-        size_t n_existing_centroids = 0,
+        size_t       n_existing_centroids = 0,
         const float* existing_centroids = nullptr) {
     if (n_centroids == 0 && n_existing_centroids == 0) {
         return std::numeric_limits<float>::infinity();
     }
 
     const float* point = x + idx * d;
-    float min_dist = std::numeric_limits<float>::max();
+    float        min_dist = std::numeric_limits<float>::max();
 
     // Check primary centroids
     for (size_t c = 0; c < n_centroids; c++) {
-        float dist = 0.0f;
+        float        dist = 0.0f;
         const float* centroid = centroids + c * d;
         for (size_t j = 0; j < d; j++) {
             float diff = point[j] - centroid[j];
@@ -58,7 +59,7 @@ float distance_to_nearest_centroid(
 
     // Check existing centroids if provided
     for (size_t c = 0; c < n_existing_centroids; c++) {
-        float dist = 0.0f;
+        float        dist = 0.0f;
         const float* centroid = existing_centroids + c * d;
         for (size_t j = 0; j < d; j++) {
             float diff = point[j] - centroid[j];
@@ -83,14 +84,14 @@ struct InitDistancesResult {
 /// Returns first_new_centroid_idx (0 if existing, 1 if random first),
 /// sum of squared distances, and the first selected index (if applicable).
 InitDistancesResult init_distances_for_d2_sampling(
-        size_t d,
-        size_t n,
-        const float* x,
-        float* centroids,
-        size_t n_existing_centroids,
-        const float* existing_centroids,
+        size_t               d,
+        size_t               n,
+        const float*         x,
+        float*               centroids,
+        size_t               n_existing_centroids,
+        const float*         existing_centroids,
         std::vector<double>& distances,
-        std::mt19937_64& rng) {
+        std::mt19937_64&     rng) {
     double sum_d2 = 0.0;
     size_t first_selected_idx = 0;
 
@@ -110,7 +111,7 @@ InitDistancesResult init_distances_for_d2_sampling(
 
         // Compute distances to first centroid
         for (size_t i = 0; i < n; i++) {
-            float dist = 0.0f;
+            float        dist = 0.0f;
             const float* point = x + i * d;
             for (size_t j = 0; j < d; j++) {
                 float diff = point[j] - centroids[j];
@@ -127,7 +128,7 @@ InitDistancesResult init_distances_for_d2_sampling(
 /// Falls back to uniform sampling if total weight is zero.
 size_t sample_from_cumsum(
         const std::vector<double>& q_cumsum,
-        std::mt19937_64& rng) {
+        std::mt19937_64&           rng) {
     size_t n = q_cumsum.size();
     if (n == 0) {
         return 0;
@@ -136,14 +137,15 @@ size_t sample_from_cumsum(
     double total = q_cumsum[n - 1];
     if (total <= 0) {
         // Fallback to uniform sampling if all weights are zero
-        std::uniform_real_distribution<double> uniform(0.0, static_cast<double>(n - 1));
+        std::uniform_real_distribution<double> uniform(
+                0.0, static_cast<double>(n - 1));
         return static_cast<size_t>(uniform(rng));
     }
 
     std::uniform_real_distribution<double> dist(0.0, total);
-    double r = dist(rng);
+    double                                 r = dist(rng);
 
-    auto it = std::lower_bound(q_cumsum.begin(), q_cumsum.end(), r);
+    auto   it = std::lower_bound(q_cumsum.begin(), q_cumsum.end(), r);
     size_t idx = std::distance(q_cumsum.begin(), it);
     return std::min(idx, n - 1);
 }
@@ -154,10 +156,10 @@ ClusteringInitialization::ClusteringInitialization(size_t d_in, size_t k_in)
         : d(d_in), k(k_in) {}
 
 void ClusteringInitialization::init_centroids(
-        size_t n,
+        size_t       n,
         const float* x,
-        float* centroids,
-        size_t n_existing_centroids,
+        float*       centroids,
+        size_t       n_existing_centroids,
         const float* existing_centroids) const {
     GANN_THROW_IF_NOT_FMT(
             n >= k,
@@ -188,9 +190,9 @@ void ClusteringInitialization::init_centroids(
 }
 
 void ClusteringInitialization::init_random(
-        size_t n,
+        size_t       n,
         const float* x,
-        float* centroids) const {
+        float*       centroids) const {
     // Use rand_perm for backward compatibility with Clustering.cpp
     // This ensures the same random sequence as the original implementation
     std::vector<int> perm(n);
@@ -203,15 +205,15 @@ void ClusteringInitialization::init_random(
 }
 
 void ClusteringInitialization::init_kmeans_plus_plus(
-        size_t n,
+        size_t       n,
         const float* x,
-        float* centroids,
-        size_t n_existing_centroids,
+        float*       centroids,
+        size_t       n_existing_centroids,
         const float* existing_centroids) const {
-    std::mt19937_64 rng(get_seed(seed));
+    std::mt19937_64     rng(get_seed(seed));
 
     std::vector<double> min_distances(n);
-    auto result = init_distances_for_d2_sampling(
+    auto                result = init_distances_for_d2_sampling(
             d,
             n,
             x,
@@ -244,28 +246,29 @@ void ClusteringInitialization::init_kmeans_plus_plus(
 
         // Update min distances incrementally
         for (size_t i = 0; i < n; i++) {
-            float dist = 0.0f;
+            float        dist = 0.0f;
             const float* point = x + i * d;
             for (size_t j = 0; j < d; j++) {
                 float diff = point[j] - new_centroid[j];
                 dist += diff * diff;
             }
-            min_distances[i] = std::min(min_distances[i], static_cast<double>(dist));
+            min_distances[i] =
+                    std::min(min_distances[i], static_cast<double>(dist));
         }
     }
 }
 
 void ClusteringInitialization::init_afkmc2(
-        size_t n,
+        size_t       n,
         const float* x,
-        float* centroids,
-        size_t n_existing_centroids,
+        float*       centroids,
+        size_t       n_existing_centroids,
         const float* existing_centroids) const {
     // AFK-MC² (Assumption-Free K-MC²) algorithm:
     // Reference: Bachem et al., "Fast and Provably Good Seedings for
     // k-Means"
 
-    std::mt19937_64 rng(get_seed(seed));
+    std::mt19937_64                        rng(get_seed(seed));
     std::uniform_real_distribution<double> uniform_01(0.0, 1.0);
 
     // Track selected centroids to prevent duplicates
@@ -276,7 +279,7 @@ void ClusteringInitialization::init_afkmc2(
     // centroid Otherwise: select first centroid randomly and base q on
     // it
     std::vector<double> dist_to_nearest(n);
-    auto result = init_distances_for_d2_sampling(
+    auto                result = init_distances_for_d2_sampling(
             d,
             n,
             x,
@@ -296,7 +299,7 @@ void ClusteringInitialization::init_afkmc2(
     // Compute q(x) and cumulative sum in a single pass
     std::vector<double> q(n);
     std::vector<double> q_cumsum(n);
-    double uniform_term = 0.5 / static_cast<double>(n);
+    double              uniform_term = 0.5 / static_cast<double>(n);
 
     for (size_t i = 0; i < n; i++) {
         double d2_term = (result.sum_d2 > 0)

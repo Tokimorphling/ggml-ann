@@ -10,8 +10,8 @@
 #include <ggml-ann/common.h>
 
 #include <cstddef>
-#include <vector>
 #include <span>
+#include <vector>
 
 namespace gann {
 
@@ -27,12 +27,12 @@ namespace gann {
 /// Code layout: M bytes per vector (when nbits=8), where byte i is
 /// the centroid index for sub-quantizer i.
 struct ProductQuantizer {
-    int d = 0;           ///< Input vector dimension
-    size_t M = 0;        ///< Number of sub-quantizers
-    size_t nbits = 8;    ///< Bits per sub-quantizer index
-    size_t dsub = 0;     ///< Sub-vector dimension = d / M
-    size_t ksub = 256;   ///< Centroids per sub-quantizer = 2^nbits
-    size_t code_size = 0;///< Bytes per encoded vector
+    int    d = 0;         ///< Input vector dimension
+    size_t M = 0;         ///< Number of sub-quantizers
+    size_t nbits = 8;     ///< Bits per sub-quantizer index
+    size_t dsub = 0;      ///< Sub-vector dimension = d / M
+    size_t ksub = 256;    ///< Centroids per sub-quantizer = 2^nbits
+    size_t code_size = 0; ///< Bytes per encoded vector
 
     /// Centroid table: M × ksub × dsub floats.
     /// centroids[m * ksub * dsub + k * dsub + j] is

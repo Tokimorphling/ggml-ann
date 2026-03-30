@@ -7,11 +7,11 @@
 
 #pragma once
 
-#include <ggml-ann/Index.h>
 #include <ggml-ann/GGMLCompute.h>
+#include <ggml-ann/Index.h>
 
-#include <vector>
 #include <memory>
+#include <vector>
 
 namespace gann {
 
@@ -24,7 +24,6 @@ namespace gann {
 ///   index.search(10, queries, 5, distances, labels);
 /// ```
 struct IndexFlat : Index {
-
     /// Raw vector storage, size ntotal × d.
     std::vector<float> xb;
 
@@ -44,11 +43,11 @@ struct IndexFlat : Index {
     void add(idx_t n, const float* x) override;
 
     void search(
-            idx_t n,
-            const float* x,
-            idx_t k,
-            float* distances,
-            idx_t* labels,
+            idx_t                   n,
+            const float*            x,
+            idx_t                   k,
+            float*                  distances,
+            idx_t*                  labels,
             const SearchParameters* params = nullptr) const override;
 
     void reset() override;
@@ -60,8 +59,12 @@ struct IndexFlat : Index {
     // -- data access ---------------------------------------------------------
 
     /// Get a pointer to the raw vector data.
-    [[nodiscard]] float* get_xb() noexcept { return xb.data(); }
-    [[nodiscard]] const float* get_xb() const noexcept { return xb.data(); }
+    [[nodiscard]] float* get_xb() noexcept {
+        return xb.data();
+    }
+    [[nodiscard]] const float* get_xb() const noexcept {
+        return xb.data();
+    }
 
     /// Get a span view of vector i.
     [[nodiscard]] std::span<const float> get_vector(idx_t i) const {
@@ -76,7 +79,8 @@ struct IndexFlat : Index {
 
 /// Flat index with inner product metric.
 struct IndexFlatIP : IndexFlat {
-    explicit IndexFlatIP(int d) : IndexFlat(d, MetricType::METRIC_INNER_PRODUCT) {}
+    explicit IndexFlatIP(int d)
+            : IndexFlat(d, MetricType::METRIC_INNER_PRODUCT) {}
     IndexFlatIP() = default;
 };
 

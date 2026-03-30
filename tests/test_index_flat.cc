@@ -27,7 +27,6 @@ void println(std::format_string<Args...> fmt, Args&&... args) {
     std::puts(s.c_str());
 }
 
-
 constexpr float EPS = 1e-5f;
 
 /// Generate random vectors.

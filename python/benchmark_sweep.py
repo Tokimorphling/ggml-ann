@@ -1,136 +1,190 @@
-import os
-import sys
-import time
-import json
-import datetime
-import faiss
-import numpy as np
+import argparse
+
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import numpy as np
 
-sys.path.append(os.path.dirname(os.path.abspath(__file__)))
-sys.path.append(os.path.abspath(os.path.join(
-    os.path.dirname(__file__), "../build/python")))
-sys.path.append(os.getcwd())
-
-try:
-    import ggml_ann
-except ImportError as e:
-    print(f"Failed to import ggml_ann: {e}")
-    sys.exit(1)
+from gann_tools.output import output_dir, timestamp_now, write_json
+from gann_tools.runtime import import_ggml_ann
+from gann_tools.search_benchmark import run_repeated_search_benchmark
 
 
-def run_bench(xb, xq, d, nb, nq, k, metric):
-    if metric == "IP":
-        faiss_index = faiss.IndexFlatIP(d)
-        ggml_idx = ggml_ann.IndexFlatIP(d)
-    else:
-        faiss_index = faiss.IndexFlatL2(d)
-        ggml_idx = ggml_ann.IndexFlatL2(d)
+ggml_ann = import_ggml_ann()
 
-    # Faiss add
-    t0 = time.time()
-    faiss_index.add(xb)
-    faiss_add_time = (time.time() - t0) * 1000
 
-    # Faiss search
-    faiss_index.search(xq, k)  # warmup
-    t0 = time.time()
-    _, _ = faiss_index.search(xq, k)
-    faiss_search_time = (time.time() - t0) * 1000
+DEFAULT_D = 512
+DEFAULT_NB = 500_000
+DEFAULT_K = 100
+DEFAULT_SEED = 42
 
-    # GGML add
-    t0 = time.time()
-    ggml_idx.add(xb)
-    ggml_add_time = (time.time() - t0) * 1000
 
-    # GGML search
-    ggml_idx.search(xq, k)  # warmup
-    t0 = time.time()
-    _, _ = ggml_idx.search(xq, k)
-    ggml_search_time = (time.time() - t0) * 1000
+def parse_args():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--repeats", type=int, default=5,
+                        help="Number of repeated measurements per (metric, nq)")
+    parser.add_argument("--nqs", type=str, default="1,5,10,100,200,500,1000",
+                        help="Comma-separated nq values to benchmark")
+    parser.add_argument("--metrics", type=str, default="IP,L2",
+                        help="Comma-separated metrics to benchmark")
+    parser.add_argument("--d", type=int, default=DEFAULT_D)
+    parser.add_argument("--nb", type=int, default=DEFAULT_NB)
+    parser.add_argument("--k", type=int, default=DEFAULT_K)
+    parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
+    return parser.parse_args()
 
-    del ggml_idx
-    del faiss_index
 
-    return {
-        "faiss": {"add": faiss_add_time, "search": faiss_search_time},
-        "ggml": {"add": ggml_add_time, "search": ggml_search_time}
-    }
+def plot_results(results, metrics, nqs, repeats, png_path):
+    fig, axes = plt.subplots(1, len(metrics), figsize=(6 * len(metrics), 5), squeeze=False)
+    axes = axes.ravel()
+
+    for axis, metric in zip(axes, metrics):
+        x = np.arange(len(nqs))
+        width = 0.35
+        faiss_search = results[metric]["faiss"]["search"]
+        ggml_search = results[metric]["ggml"]["search"]
+
+        axis.bar(x - width / 2, faiss_search, width, label="Faiss CPU", color="mediumpurple")
+        axis.bar(x + width / 2, ggml_search, width, label="GGML-ANN median (Metal+CPU)", color="darkorange")
+        axis.set_ylabel("Search Time Median (ms)")
+        axis.set_title(f"Performance Comparison ({metric}, repeats={repeats})")
+        axis.set_xticks(x)
+        axis.set_xticklabels([f"nq={nq}" for nq in nqs])
+        axis.legend()
+
+        for idx, (faiss_time, ggml_time) in enumerate(zip(faiss_search, ggml_search)):
+            speedup = faiss_time / (ggml_time + 1e-9)
+            axis.text(
+                idx + width / 2,
+                ggml_time + max(10.0, ggml_time * 0.02),
+                f"{speedup:.2f}x",
+                ha="center",
+                va="bottom",
+                fontsize=9,
+                fontweight="bold",
+                color="firebrick",
+            )
+
+    plt.tight_layout()
+    plt.savefig(png_path, dpi=150)
+    plt.close(fig)
 
 
 def main():
-    d = 512
-    nb = 500_000
-    k = 100
-    nqs = [1, 5, 10, 100, 200, 500, 1000]
-    metrics = ["IP", "L2"]
+    args = parse_args()
+    nqs = [int(value) for value in args.nqs.split(",") if value.strip()]
+    metrics = [value.strip() for value in args.metrics.split(",") if value.strip()]
+    repeats = max(1, args.repeats)
 
     results = {
-        m: {
-            "faiss": {"add": [], "search": []},
-            "ggml": {"add": [], "search": []}
-        } for m in metrics
+        metric: {
+            "faiss": {
+                "add": [],
+                "search": [],
+                "add_p95": [],
+                "search_p95": [],
+                "add_mean": [],
+                "search_mean": [],
+                "add_samples": [],
+                "search_samples": [],
+            },
+            "ggml": {
+                "add": [],
+                "search": [],
+                "add_p95": [],
+                "search_p95": [],
+                "add_mean": [],
+                "search_mean": [],
+                "add_samples": [],
+                "search_samples": [],
+            },
+            "validation": {
+                "top1_match_rate": [],
+                "exact_order_match_rate": [],
+                "set_match_rate": [],
+                "avg_topk_overlap": [],
+                "max_abs_distance_diff": [],
+                "mean_abs_distance_diff": [],
+            },
+        }
+        for metric in metrics
     }
-    
-    # store metadata for context
+
     full_data = {
-        "metadata": {"d": d, "nb": nb, "k": k, "nqs": nqs},
-        "metrics": results
+        "metadata": {
+            "d": args.d,
+            "nb": args.nb,
+            "k": args.k,
+            "seed": args.seed,
+            "nqs": nqs,
+            "repeats": repeats,
+            "backend": ggml_ann.backend_name(),
+        },
+        "metrics": results,
     }
 
-    print("Generating dataset...", flush=True)
-    np.random.seed(42)
-    xb = np.random.rand(nb, d).astype(np.float32)
+    print(f"Generating dataset... repeats={repeats}", flush=True)
+    np.random.seed(args.seed)
+    xb = np.random.rand(args.nb, args.d).astype(np.float32)
 
-    for m in metrics:
-        print(f"Running sweep for {m}...", flush=True)
+    for metric in metrics:
+        print(f"Running sweep for {metric}...", flush=True)
         for nq in nqs:
             print(f"  nq={nq}", flush=True)
-            xq = np.random.rand(nq, d).astype(np.float32)
-            res = run_bench(xb, xq, d, nb, nq, k, m)
-            
-            results[m]["faiss"]["add"].append(res["faiss"]["add"])
-            results[m]["faiss"]["search"].append(res["faiss"]["search"])
-            results[m]["ggml"]["add"].append(res["ggml"]["add"])
-            results[m]["ggml"]["search"].append(res["ggml"]["search"])
+            xq = np.random.rand(nq, args.d).astype(np.float32)
+            bench = run_repeated_search_benchmark(xb, xq, args.k, metric, repeats, ggml_ann)
 
-    fig, axes = plt.subplots(1, 2, figsize=(12, 5))
+            for backend_name in ("faiss", "ggml"):
+                backend_result = bench[backend_name]
+                results[metric][backend_name]["add"].append(backend_result["add"]["median"])
+                results[metric][backend_name]["search"].append(backend_result["search"]["median"])
+                results[metric][backend_name]["add_p95"].append(backend_result["add"]["p95"])
+                results[metric][backend_name]["search_p95"].append(backend_result["search"]["p95"])
+                results[metric][backend_name]["add_mean"].append(backend_result["add"]["mean"])
+                results[metric][backend_name]["search_mean"].append(backend_result["search"]["mean"])
+                results[metric][backend_name]["add_samples"].append(backend_result["add"]["samples"])
+                results[metric][backend_name]["search_samples"].append(backend_result["search"]["samples"])
 
-    for i, m in enumerate(metrics):
-        ax = axes[i]
-        x = np.arange(len(nqs))
-        width = 0.35
+            for key, value in bench["validation"].items():
+                if key == "samples":
+                    continue
+                results[metric]["validation"][key].append(value)
 
-        ax.bar(x - width/2, results[m]["faiss"]["search"], width,
-               label='Faiss CPU', color='mediumpurple')
-        ax.bar(x + width/2, results[m]["ggml"]["search"], width,
-               label='GGML-ANN (Metal+CPU)', color='darkorange')
+            print(
+                "    timing: "
+                f"faiss median={bench['faiss']['search']['median']:.3f} ms p95={bench['faiss']['search']['p95']:.3f} ms | "
+                f"ggml median={bench['ggml']['search']['median']:.3f} ms p95={bench['ggml']['search']['p95']:.3f} ms | "
+                f"speedup={bench['faiss']['search']['median'] / (bench['ggml']['search']['median'] + 1e-9):.3f}x",
+                flush=True,
+            )
+            print(
+                "    validation: "
+                f"top1={bench['validation']['top1_match_rate']:.4f}, "
+                f"set_match={bench['validation']['set_match_rate']:.4f}, "
+                f"overlap={bench['validation']['avg_topk_overlap']:.4f}, "
+                f"max_diff={bench['validation']['max_abs_distance_diff']:.6e}",
+                flush=True,
+            )
 
-        ax.set_ylabel('Search Time (ms)')
-        ax.set_title(f'Performance Comparison ({m})')
-        ax.set_xticks(x)
-        ax.set_xticklabels([f"nq={nq}" for nq in nqs])
-        ax.legend()
+    print("\nValidation summary:", flush=True)
+    for metric in metrics:
+        print(
+            f"  {metric}: "
+            f"min_top1={min(results[metric]['validation']['top1_match_rate']):.4f}, "
+            f"min_set_match={min(results[metric]['validation']['set_match_rate']):.4f}, "
+            f"min_overlap={min(results[metric]['validation']['avg_topk_overlap']):.4f}, "
+            f"max_diff={max(results[metric]['validation']['max_abs_distance_diff']):.6e}",
+            flush=True,
+        )
 
-        # Annotate speedups
-        for j, (ft, gt) in enumerate(zip(results[m]["faiss"]["search"], results[m]["ggml"]["search"])):
-            speedup = ft / (gt + 1e-9)
-            ax.text(j + width/2, gt + 10, f"{speedup:.2f}x", ha='center',
-                    va='bottom', fontsize=9, fontweight='bold', color='firebrick')
+    out_dir = output_dir()
+    timestamp = timestamp_now()
+    png_path = out_dir / f"benchmark_{timestamp}.png"
+    json_path = out_dir / f"benchmark_{timestamp}.json"
+    plot_results(results, metrics, nqs, repeats, png_path)
+    write_json(json_path, full_data)
 
-    plt.tight_layout()
-    
-    os.makedirs("output", exist_ok=True)
-    timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-    
-    png_path = f"output/benchmark_{timestamp}.png"
-    json_path = f"output/benchmark_{timestamp}.json"
-    
-    plt.savefig(png_path, dpi=150)
     print(f"Saved plot to {png_path}")
-    
-    with open(json_path, "w") as f:
-        json.dump(full_data, f, indent=4)
     print(f"Saved JSON data to {json_path}")
 
 

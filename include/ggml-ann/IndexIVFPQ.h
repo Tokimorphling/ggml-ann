@@ -21,7 +21,7 @@ namespace gann {
 ///   4. Search: quantize query, build PQ distance table per candidate list,
 ///      scan compressed codes with ADC
 struct IndexIVFPQ : IndexIVF {
-    ProductQuantizer pq;  ///< PQ encoder for residual compression
+    ProductQuantizer pq; ///< PQ encoder for residual compression
 
     // -- constructors --------------------------------------------------------
 
@@ -32,11 +32,11 @@ struct IndexIVFPQ : IndexIVF {
     /// @param nbits_per_idx  bits per PQ sub-index (typically 8)
     /// @param metric         distance metric
     IndexIVFPQ(
-            Index* quantizer,
-            int d,
-            size_t nlist,
-            size_t M,
-            size_t nbits_per_idx = 8,
+            Index*     quantizer,
+            int        d,
+            size_t     nlist,
+            size_t     M,
+            size_t     nbits_per_idx = 8,
             MetricType metric = MetricType::METRIC_L2);
 
     IndexIVFPQ() = default;
@@ -47,11 +47,11 @@ struct IndexIVFPQ : IndexIVF {
     void add(idx_t n, const float* x) override;
 
     void search(
-            idx_t n,
-            const float* x,
-            idx_t k,
-            float* distances,
-            idx_t* labels,
+            idx_t                   n,
+            const float*            x,
+            idx_t                   k,
+            float*                  distances,
+            idx_t*                  labels,
             const SearchParameters* params = nullptr) const override;
 
     void reset() override;
@@ -60,17 +60,17 @@ struct IndexIVFPQ : IndexIVF {
 
     /// Encode residual vectors with PQ.
     void encode_vectors(
-            idx_t n,
+            idx_t        n,
             const float* x,
             const idx_t* list_nos,
-            uint8_t* codes) const override;
+            uint8_t*     codes) const override;
 
     /// Decode PQ codes + add back centroids.
     void decode_vectors(
-            idx_t n,
+            idx_t          n,
             const uint8_t* codes,
-            const idx_t* list_nos,
-            float* x) const;
+            const idx_t*   list_nos,
+            float*         x) const;
 };
 
 } // namespace gann
